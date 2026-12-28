@@ -1,0 +1,34 @@
+.gitignore
+  h_2d4b6f057d48b3 1-10
+.python-version
+  h_2d4b6f057d48b3 1
+README.md
+  h_2d4b6f057d48b3 1-74
+app.py
+  h_2d4b6f057d48b3 1-131
+main.py
+  h_2d4b6f057d48b3 1-6
+pyproject.toml
+  h_2d4b6f057d48b3 1-13
+static/index.html
+  h_2d4b6f057d48b3 1-554
+tests/test_api.py
+  h_2d4b6f057d48b3 1-136
+tests/test_tts_service.py
+  h_2d4b6f057d48b3 1-342
+tts_service.py
+  h_2d4b6f057d48b3 1-994
+uv.lock
+  h_2d4b6f057d48b3 1-1899
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "67c5f49975d238f3639433b27ee4f761dcd504df",
+  "prompts": {},
+  "humans": {
+    "h_2d4b6f057d48b3": {
+      "author": "lysm <13661751392@163.com>"
+    }
+  }
+}
