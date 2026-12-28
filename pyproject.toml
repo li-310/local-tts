@@ -1,0 +1,13 @@
+[project]
+name = "local-tts"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "mlx==0.32.5",
+    "mlx-audio",
+    "mlx-metal==0.32.5",
+    "uvicorn[standard]",
+]

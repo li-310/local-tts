@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local TTS</title>
+  <style>
+    body {
+      max-width: 760px;
+      margin: 60px auto;
+      padding: 0 20px;
+      font-family: -apple-system, sans-serif;
+      color: #222;
+    }
+
+    textarea {
+      width: 100%;
+      height: 220px;
+      padding: 12px;
+      box-sizing: border-box;
+      font-size: 16px;
+      line-height: 1.7;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+
+    select, button, input {
+      padding: 10px 14px;
+      margin: 12px 8px 12px 0;
+    }
+
+    input[type="text"], input[type="number"] {
+      width: 240px;
+      box-sizing: border-box;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    details {
+      margin: 8px 0;
+      padding: 8px 12px;
+      border: 1px solid #eee;
+      border-radius: 8px;
+    }
+
+    details .field {
+      display: inline-block;
+      margin: 8px 16px 8px 0;
+    }
+
+    details label {
+      display: block;
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    details .field input,
+    details .field select {
+      margin: 0;
+      width: 240px;
+      box-sizing: border-box;
+    }
+
+    #instructCustom {
+      margin-top: 6px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      margin: 12px 0;
+    }
+
+    .progress-circle {
+      --progress: 0%;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border-radius: 50%;
+      background: conic-gradient(#2563eb var(--progress), #e5e7eb 0);
+      display: grid;
+      place-items: center;
+    }
+
+    .progress-circle::after {
+      content: "";
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    .progress-circle.indeterminate {
+      background: conic-gradient(#2563eb 0 25%, #e5e7eb 0);
+      animation: spin 1s linear infinite;
+    }
+
+    .progress-circle.idle {
+      visibility: hidden;
+      animation: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    #status {
+      color: #666;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+
+    #cancel {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>Local TTS</h2>
+  <p>Qwen3-TTS · MLX-Audio</p>
+
+  <textarea id="text"
+    placeholder="输入需要朗读的文本..."></textarea>
+
+  <div>
+    <label>音色：</label>
+    <select id="speaker"></select>
+
+    <label>语言：</label>
+    <select id="language"></select>
+  </div>
+
+  <details>
+    <summary>高级参数</summary>
+    <div class="field">
+      <label for="instruct">语气/情绪</label>
+      <select id="instruct">
+        <option value="">默认</option>
+        <option value="温柔、舒缓">温柔、舒缓</option>
+        <option value="开心、活泼">开心、活泼</option>
+        <option value="平静、自然">平静、自然</option>
+        <option value="严肃、沉稳">严肃、沉稳</option>
+        <option value="悲伤、低沉">悲伤、低沉</option>
+        <option value="兴奋、激动">兴奋、激动</option>
+        <option value="愤怒、严厉">愤怒、严厉</option>
+        <option value="轻声细语，像说悄悄话">轻声细语，像说悄悄话</option>
+        <option value="新闻播报，正式清晰">新闻播报，正式清晰</option>
+        <option value="讲故事，生动有画面感">讲故事，生动有画面感</option>
+        <option value="客服，亲切专业">客服，亲切专业</option>
+        <option value="__custom__">自定义…</option>
+      </select>
+      <input id="instructCustom" type="text" placeholder="输入自定义语气指令" hidden>
+    </div>
+    <div class="field">
+      <label for="temperature">temperature</label>
+      <input id="temperature" type="number" min="0" max="2" step="0.1" placeholder="0.7">
+    </div>
+    <div class="field">
+      <label for="top_p">top_p</label>
+      <input id="top_p" type="number" min="0.05" max="1" step="0.05" placeholder="0.9">
+    </div>
+    <div class="field">
+      <label for="top_k">top_k</label>
+      <input id="top_k" type="number" min="0" max="200" step="1" placeholder="默认">
+    </div>
+    <div class="field">
+      <label for="repetition_penalty">repetition_penalty</label>
+      <input id="repetition_penalty" type="number" min="0.1" max="3" step="0.05" placeholder="默认">
+    </div>
+    <div class="field">
+      <label for="max_tokens">max_tokens</label>
+      <input id="max_tokens" type="number" min="1" max="4096" step="1" placeholder="默认">
+    </div>
+  </details>
+
+  <button id="generate">生成语音</button>
+  <button id="cancel" type="button">取消等待</button>
+
+  <div class="status-row">
+    <div id="progress" class="progress-circle idle" aria-hidden="true"></div>
+    <p id="status"></p>
+  </div>
+
+  <audio id="player" controls></audio>
+
+  <p>
+    <a id="download" hidden download="speech.wav">
+      下载 WAV
+    </a>
+  </p>
+
+  <script>
+    const FALLBACK_VOICES = {
+      speakers: [
+        "serena", "vivian", "uncle_fu", "ryan", "aiden",
+        "ono_anna", "sohee", "eric", "dylan"
+      ],
+      languages: [
+        "auto", "chinese", "english", "german", "italian",
+        "portuguese", "spanish", "japanese", "korean",
+        "french", "russian"
+      ],
+      defaults: { speaker: "vivian", language: "auto" }
+    };
+
+    const LANGUAGE_LABELS = {
+      auto: "自动",
+      chinese: "中文",
+      english: "英文",
+      japanese: "日文",
+      korean: "韩语",
+      french: "法语",
+      german: "德语",
+      italian: "意大利语",
+      portuguese: "葡萄牙语",
+      spanish: "西班牙语",
+      russian: "俄语"
+    };
+
+    const text = document.querySelector("#text");
+    const speaker = document.querySelector("#speaker");
+    const language = document.querySelector("#language");
+    const button = document.querySelector("#generate");
+    const cancelButton = document.querySelector("#cancel");
+    const status = document.querySelector("#status");
+    const progressCircle = document.querySelector("#progress");
+    const player = document.querySelector("#player");
+    const download = document.querySelector("#download");
+    const instruct = document.querySelector("#instruct");
+    const instructCustom = document.querySelector("#instructCustom");
+    const temperature = document.querySelector("#temperature");
+    const topP = document.querySelector("#top_p");
+    const topK = document.querySelector("#top_k");
+    const repetitionPenalty = document.querySelector("#repetition_penalty");
+    const maxTokens = document.querySelector("#max_tokens");
+
+    let audioUrl = null;
+    let pollingTimer = null;
+    let currentRequestId = null;
+    let currentController = null;
+
+    function capitalize(value) {
+      if (!value) return value;
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    }
+
+    function fillSelect(select, values, labels, selected) {
+      const previous = select.value;
+      select.innerHTML = "";
+      for (const value of values) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = labels ? (labels[value] || capitalize(value)) : capitalize(value);
+        select.appendChild(option);
+      }
+      const wanted = previous || selected;
+      if (wanted && values.includes(wanted)) {
+        select.value = wanted;
+      } else if (selected && values.includes(selected)) {
+        select.value = selected;
+      }
+    }
+
+    function populateVoices(data) {
+      const speakers = Array.isArray(data.speakers) && data.speakers.length
+        ? data.speakers
+        : FALLBACK_VOICES.speakers;
+      const languages = Array.isArray(data.languages) && data.languages.length
+        ? data.languages
+        : FALLBACK_VOICES.languages;
+      const defaults = data.defaults || FALLBACK_VOICES.defaults;
+      fillSelect(speaker, speakers, null, defaults.speaker);
+      fillSelect(language, languages, LANGUAGE_LABELS, defaults.language);
+    }
+
+    async function loadVoices() {
+      try {
+        const response = await fetch("/api/voices");
+        if (!response.ok) {
+          return;
+        }
+        const data = await response.json();
+        populateVoices(data);
+      } catch (error) {
+        console.warn("获取音色列表失败，使用默认列表", error);
+      }
+    }
+
+    function setIndeterminate(message) {
+      progressCircle.classList.remove("idle");
+      progressCircle.classList.add("indeterminate");
+      progressCircle.style.removeProperty("--progress");
+      status.textContent = message;
+    }
+
+    function setProgress(message, percent) {
+      progressCircle.classList.remove("idle", "indeterminate");
+      const clamped = Math.min(100, Math.max(0, percent));
+      progressCircle.style.setProperty("--progress", `${clamped}%`);
+      status.textContent = message;
+    }
+
+    function hideProgress() {
+      progressCircle.classList.remove("indeterminate");
+      progressCircle.classList.add("idle");
+      progressCircle.style.removeProperty("--progress");
+    }
+
+    function renderProgress(progress) {
+      const seconds = (progress.elapsed_ms / 1000).toFixed(1);
+      if (progress.status === "queued") {
+        const ahead = progress.queue_ahead == null ? 0 : progress.queue_ahead;
+        setIndeterminate(`排队中，前面还有 ${ahead} 个任务（已等待 ${seconds} 秒）`);
+        return;
+      }
+      if (progress.status === "failed") {
+        const segmentInfo = progress.failed_segment
+          ? `（第 ${progress.failed_segment} 段）`
+          : "";
+        hideProgress();
+        status.textContent = `生成失败${segmentInfo}：${progress.error || "未知错误"}`;
+        return;
+      }
+      if (progress.status === "cancelled") {
+        hideProgress();
+        status.textContent = "已取消";
+        return;
+      }
+      if (progress.status === "succeeded") {
+        return;
+      }
+
+      if (progress.stage === "loading_model") {
+        setIndeterminate(`正在加载模型…（已等待 ${seconds} 秒）`);
+      } else if (progress.stage === "preparing") {
+        setIndeterminate(`正在准备文本…（已等待 ${seconds} 秒）`);
+      } else if (progress.stage === "synthesizing") {
+        if (progress.total_segments > 1) {
+          const completed = progress.completed_segments ?? 0;
+          const percent = progress.progress_percent ?? 0;
+          setProgress(
+            `正在生成第 ${progress.current_segment}/${progress.total_segments} 段` +
+            `（已完成 ${completed}/${progress.total_segments}，${percent.toFixed(0)}%，` +
+            `已等待 ${seconds} 秒）`,
+            percent
+          );
+        } else if (progress.total_segments === 1) {
+          setIndeterminate(`正在生成语音（单段，无法预估内部进度，已等待 ${seconds} 秒）`);
+        } else {
+          setIndeterminate(`正在准备文本…（已等待 ${seconds} 秒）`);
+        }
+      } else if (progress.stage === "merging") {
+        setProgress(`正在拼接音频…（已等待 ${seconds} 秒）`, 100);
+      } else {
+        setIndeterminate(`正在生成语音，请稍候…（已等待 ${seconds} 秒）`);
+      }
+    }
+
+    function stopPolling() {
+      if (pollingTimer) {
+        clearTimeout(pollingTimer);
+        pollingTimer = null;
+      }
+    }
+
+    function startPolling(requestId) {
+      stopPolling();
+      const tick = async () => {
+        let keepGoing = true;
+        try {
+          const response = await fetch(`/api/progress/${encodeURIComponent(requestId)}`);
+          if (response.ok) {
+            const progress = await response.json();
+            renderProgress(progress);
+            if (["succeeded", "failed", "cancelled"].includes(progress.status)) {
+              keepGoing = false;
+            }
+          } else if (response.status === 404) {
+            keepGoing = false;
+          }
+        } catch (error) {
+          // 网络短暂异常时继续轮询
+        }
+        if (keepGoing) {
+          pollingTimer = setTimeout(tick, 800);
+        }
+      };
+      tick();
+    }
+
+    function optionalNumber(input) {
+      const value = input.value.trim();
+      if (value === "") return undefined;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : undefined;
+    }
+
+    async function extractError(response) {
+      const raw = await response.text();
+      try {
+        const data = JSON.parse(raw);
+        const detail = data.detail;
+        if (typeof detail === "string") return detail;
+        if (Array.isArray(detail)) {
+          return detail.map((item) => item.msg || JSON.stringify(item)).join("；");
+        }
+        if (detail && detail.message) return detail.message;
+        return raw;
+      } catch (error) {
+        return raw || `HTTP ${response.status}`;
+      }
+    }
+
+    function makeRequestId() {
+      if (globalThis.crypto && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+      return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    instruct.addEventListener("change", () => {
+      const isCustom = instruct.value === "__custom__";
+      instructCustom.hidden = !isCustom;
+      if (isCustom) instructCustom.focus();
+    });
+
+    cancelButton.addEventListener("click", async () => {
+      if (!currentRequestId) return;
+      cancelButton.disabled = true;
+      status.textContent = "正在取消…";
+      try {
+        await fetch(`/api/cancel/${encodeURIComponent(currentRequestId)}`, {
+          method: "POST"
+        });
+      } catch (error) {
+        // 忽略网络错误，继续中断等待
+      }
+      if (currentController) {
+        currentController.abort();
+      }
+    });
+
+    button.addEventListener("click", async () => {
+      if (!text.value.trim()) {
+        status.textContent = "请输入文本";
+        return;
+      }
+
+      const requestId = makeRequestId();
+      currentRequestId = requestId;
+      currentController = new AbortController();
+      button.disabled = true;
+      cancelButton.disabled = false;
+      cancelButton.style.display = "inline-block";
+      setIndeterminate("正在提交任务…");
+      startPolling(requestId);
+
+      const body = {
+        text: text.value,
+        speaker: speaker.value,
+        language: language.value
+      };
+      let instructValue = instruct.value;
+      if (instructValue === "__custom__") {
+        instructValue = instructCustom.value.trim();
+      }
+      if (instructValue) body.instruct = instructValue;
+      for (const [key, input] of [
+        ["temperature", temperature],
+        ["top_p", topP],
+        ["top_k", topK],
+        ["repetition_penalty", repetitionPenalty],
+        ["max_tokens", maxTokens]
+      ]) {
+        const value = optionalNumber(input);
+        if (value !== undefined) body[key] = value;
+      }
+
+      try {
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Request-ID": requestId
+          },
+          body: JSON.stringify(body),
+          signal: currentController.signal
+        });
+
+        if (!response.ok) {
+          throw new Error(await extractError(response));
+        }
+
+        const blob = await response.blob();
+
+        if (audioUrl) {
+          URL.revokeObjectURL(audioUrl);
+        }
+
+        audioUrl = URL.createObjectURL(blob);
+
+        player.src = audioUrl;
+        download.href = audioUrl;
+        download.hidden = false;
+
+        const segments = response.headers.get("X-Segments");
+        const audioSeconds = response.headers.get("X-Audio-Seconds");
+        const totalMs = response.headers.get("X-Total-Ms");
+        let summary = "生成完成";
+        if (audioSeconds) summary += ` · 音频 ${Number(audioSeconds).toFixed(1)} 秒`;
+        if (segments) summary += ` · ${segments} 段`;
+        if (totalMs) summary += ` · 耗时 ${(Number(totalMs) / 1000).toFixed(1)} 秒`;
+        hideProgress();
+        status.textContent = summary;
+        await player.play();
+
+      } catch (error) {
+        hideProgress();
+        if (error.name === "AbortError") {
+          status.textContent = "已取消等待（后台任务可能仍在收尾）";
+        } else {
+          status.textContent = "生成失败：" + error.message;
+        }
+      } finally {
+        stopPolling();
+        currentRequestId = null;
+        currentController = null;
+        button.disabled = false;
+        cancelButton.disabled = true;
+        cancelButton.style.display = "none";
+      }
+    });
+
+    populateVoices(FALLBACK_VOICES);
+    loadVoices();
+  </script>
+</body>
+</html>
